@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>中華料理の基礎知識 暗記クイズ（タッチペン対応）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            paper: '#FAF8F5',
+            crimson: {
+              DEFAULT: '#B91C1C',
+              dark: '#991B1B',
+              light: '#FEF2F2',
+              border: '#FECACA',
+            },
+            gold: {
+              DEFAULT: '#B45309',
+              light: '#FEF3C7',
+              accent: '#D97706',
+            },
+            ink: '#1F2937',
+          },
+          fontFamily: {
+            sans: ['"Noto Sans JP"', '"Inter"', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Noto Sans JP', 'Inter', sans-serif;
+      background-color: #FAF8F5;
+      color: #1F2937;
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* クイズ実行中の完全スクロールロック */
+    body.quiz-locked {
+      height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+      touch-action: none;
+      position: fixed;
+      inset: 0;
+    }
+
+    /* スタート画面は小画面でも設定が押しやすいよう必要時のみ縦スクロール可 */
+    body.start-scrollable {
+      min-height: 100dvh;
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+
+    .fade-in {
+      animation: fadeIn 0.18s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(3px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .toast-enter {
+      animation: toastSlide 0.22s ease-out forwards;
+    }
+    @keyframes toastSlide {
+      from { opacity: 0; transform: translate(-50%, 10px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+
+    /* スライドドロワー */
+    #drawer-panel {
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #drawer-backdrop {
+      transition: opacity 0.24s ease;
+    }
+
+    /* 手書きキャンバス領域（残り高さをすべて占有） */
+    .canvas-container {
+      position: relative;
+      flex: 1 1 0%;
+      min-height: 0;
+      width: 100%;
+      background-color: #FFFFFF;
+      border-radius: 0.875rem;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: none;
+    }
+
+    /* 漢字練習帳風の十字＆対角ガイド */
+    .canvas-guide {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .canvas-guide .cross-h {
+      position: absolute;
+      top: 50%;
+      left: 0;
+      right: 0;
+      border-top: 1px dashed rgba(180, 83, 9, 0.26);
+    }
+    .canvas-guide .cross-v {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      border-left: 1px dashed rgba(180, 83, 9, 0.26);
+    }
+    .canvas-guide .diag-1 {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top right, transparent calc(50% - 0.5px), rgba(185, 28, 28, 0.09) calc(50% - 0.5px), rgba(185, 28, 28, 0.09) calc(50% + 0.5px), transparent calc(50% + 0.5px));
+    }
+    .canvas-guide .diag-2 {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to bottom right, transparent calc(50% - 0.5px), rgba(185, 28, 28, 0.09) calc(50% - 0.5px), rgba(185, 28, 28, 0.09) calc(50% + 0.5px), transparent calc(50% + 0.5px));
+    }
+
+    #handwriting-canvas {
+      position: relative;
+      z-index: 1;
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+      -webkit-touch-callout: none;
+    }
+  </style>
+</head>
+<body class="start-scrollable">
+
+  <!-- ==================== スタート画面 ==================== -->
+  <div id="screen-start" class="min-h-[100dvh] flex flex-col items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-lg bg-white rounded-3xl border border-stone-200 shadow-sm p-5 sm:p-7 space-y-5 fade-in">
+      <!-- タイトル -->
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-crimson text-white flex items-center justify-center font-black text-2xl shadow-sm shrink-0">
+          中
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-black text-ink leading-tight">中華料理の基礎知識 暗記クイズ</h1>
+          <p class="text-xs text-stone-500 mt-0.5">全74問収録・タッチペン＆完全固定画面対応</p>
+        </div>
+      </div>
+
+      <!-- クイック設定 -->
+      <div class="space-y-3.5 text-sm">
+        <!-- 回答形式 -->
+        <div class="space-y-1">
+          <label class="text-xs font-bold text-stone-500 block">回答形式</label>
+          <div class="grid grid-cols-2 gap-1.5 bg-stone-100 p-1 rounded-xl">
+            <button type="button" onclick="setSetting('format', 'handwriting')" data-bind="format:handwriting" class="py-2 rounded-lg text-xs sm:text-sm font-bold transition">✍️ 手書き（ペン対応）</button>
+            <button type="button" onclick="setSetting('format', 'choice')" data-bind="format:choice" class="py-2 rounded-lg text-xs sm:text-sm font-bold transition">4択形式</button>
+          </div>
+        </div>
+
+        <!-- 出題方向 -->
+        <div class="space-y-1">
+          <label class="text-xs font-bold text-stone-500 block">出題方向</label>
+          <div class="grid grid-cols-2 gap-1.5 bg-stone-100 p-1 rounded-xl">
+            <button type="button" onclick="setSetting('direction', 'kanjiToMeaning')" data-bind="direction:kanjiToMeaning" class="py-2 rounded-lg text-xs sm:text-sm font-bold transition">漢字 → 意味</button>
+            <button type="button" onclick="setSetting('direction', 'meaningToKanji')" data-bind="direction:meaningToKanji" class="py-2 rounded-lg text-xs sm:text-sm font-bold transition">意味 → 漢字</button>
+          </div>
+        </div>
+
+        <!-- 出題順 & ペン専用 -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-stone-500 block">出題順</label>
+            <div class="grid grid-cols-2 gap-1 bg-stone-100 p-1 rounded-xl">
+              <button type="button" onclick="setSetting('order', 'sequential')" data-bind="order:sequential" class="py-1.5 rounded-lg text-xs font-bold transition">プリント順</button>
+              <button type="button" onclick="setSetting('order', 'shuffle')" data-bind="order:shuffle" class="py-1.5 rounded-lg text-xs font-bold transition">🔀 ランダム</button>
+            </div>
+          </div>
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-stone-500 block">ペン専用（誤タッチ防止）</label>
+            <div class="grid grid-cols-2 gap-1 bg-stone-100 p-1 rounded-xl">
+              <button type="button" onclick="setSetting('penOnly', true)" data-bind="penOnly:true" class="py-1.5 rounded-lg text-xs font-bold transition">ON</button>
+              <button type="button" onclick="setSetting('penOnly', false)" data-bind="penOnly:false" class="py-1.5 rounded-lg text-xs font-bold transition">OFF</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 出題範囲 -->
+        <div class="space-y-1.5">
+          <label class="text-xs font-bold text-stone-500 block">出題範囲</label>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="setScope('all')" data-scope="all" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition">全74問</button>
+            <button type="button" onclick="setScope('trap')" data-scope="trap" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition">⚠️ 要注意のみ (<span class="trap-count-text">0</span>)</button>
+            <button type="button" onclick="setScope('wrong')" data-scope="wrong" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition">❌ 間違えた問題 (<span class="wrong-count-text">0</span>)</button>
+          </div>
+          <select id="start-category-select" onchange="setScope('category', this.value)" class="w-full px-3 py-2 rounded-xl text-xs font-bold border border-stone-300 bg-white text-stone-700 focus:outline-none focus:ring-2 focus:ring-crimson/40">
+            <option value="">カテゴリ別で選ぶ（Ⅰ〜Ⅹ＋献立）...</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- スタート＆一覧ボタン -->
+      <div class="pt-1 space-y-2.5">
+        <button type="button" onclick="launchQuiz()" class="w-full py-3.5 rounded-2xl bg-crimson hover:bg-crimson-dark text-white font-black text-base shadow-sm transition active:scale-[0.98]">
+          スタート（スクロール固定で開始）
+        </button>
+        <button type="button" onclick="openListModal()" class="w-full py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs sm:text-sm transition">
+          📖 全74問一覧表を見る
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== クイズ画面（100dvh 完全固定・スクロールなし） ==================== -->
+  <div id="screen-quiz" class="hidden h-[100dvh] w-screen flex flex-col overflow-hidden bg-paper">
+
+    <!-- コンパクトヘッダー (~48px) -->
+    <header class="shrink-0 bg-white border-b border-stone-200 z-20">
+      <div class="h-12 px-2.5 sm:px-4 flex items-center justify-between gap-2 max-w-4xl mx-auto w-full">
+        <!-- 左：三重結合みたいなメニューボタン（≡） + モード表示 -->
+        <div class="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            onclick="openDrawer()"
+            aria-label="メニューを開く"
+            class="w-10 h-10 rounded-xl flex items-center justify-center text-ink hover:bg-stone-100 active:bg-stone-200 transition shrink-0"
+          >
+            <!-- 三重結合みたいな3本線アイコン -->
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <span id="header-mode-pill" class="px-2.5 py-1 rounded-full bg-stone-100 text-stone-700 text-[11px] sm:text-xs font-bold truncate">
+            手書き / 漢字→意味
+          </span>
+        </div>
+
+        <!-- 右：進捗カウンタ + 再シャッフルボタン -->
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="header-progress-text" class="text-xs sm:text-sm font-black text-ink tabular-nums">1 / 74</span>
+          <button
+            type="button"
+            onclick="reshuffleNow()"
+            title="シャッフルし直す"
+            class="h-8 px-2.5 rounded-xl bg-stone-900 hover:bg-crimson text-white text-xs font-bold flex items-center gap-1 transition active:scale-95"
+          >
+            <span>🔀</span>
+            <span class="hidden sm:inline">シャッフル</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 薄い進捗バー -->
+      <div class="w-full h-1 bg-stone-100">
+        <div id="header-progress-bar" class="h-full bg-gradient-to-r from-crimson to-gold-accent transition-all duration-300" style="width: 0%;"></div>
+      </div>
+    </header>
+
+    <!-- アクティブクイズ本体（残り高さをすべて使用・スクロールなし） -->
+    <main id="quiz-active-container" class="flex-1 min-h-0 flex flex-col max-w-4xl w-full mx-auto px-2.5 sm:px-4 py-2 sm:py-3 gap-2">
+
+      <!-- 問題エリア（コンパクト・自動高さ） -->
+      <section class="shrink-0 bg-white rounded-2xl border border-stone-200 shadow-sm px-3 py-2 sm:px-5 sm:py-3">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span id="q-category" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-stone-100 text-stone-600 truncate">
+              Ⅰ、調理方法をあらわす文字
+            </span>
+            <span id="q-trap-badge" class="hidden px-2 py-0.5 rounded-full text-[11px] font-bold bg-gold-light text-gold shrink-0">
+              ⚠️ 要注意
+            </span>
+          </div>
+          <button
+            type="button"
+            id="btn-hint"
+            onclick="revealHint()"
+            class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-gold-light text-gold hover:bg-amber-200/70 transition shrink-0"
+          >
+            💡 読み方
+          </button>
+        </div>
+
+        <div class="text-center py-0.5 sm:py-1">
+          <div id="q-main-text" class="text-2xl sm:text-4xl font-black text-ink tracking-wide leading-tight break-words">
+            炒
+          </div>
+          <div id="q-reading-text" class="text-xs sm:text-sm font-bold text-gold min-h-[1.1rem] mt-0.5">
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== ✍️ 手書きモードエリア（残り高さをすべて使う） ===== -->
+      <section id="area-handwriting" class="flex-1 min-h-0 flex flex-col gap-2">
+        <!-- 答え合わせバナー（答え合わせ後のみ表示・キャンバスを隠さない） -->
+        <div id="hw-answer-banner" class="hidden shrink-0 bg-amber-50 border-2 border-gold-accent/70 rounded-xl px-3 py-2 text-center fade-in">
+          <div class="flex flex-wrap items-baseline justify-center gap-x-2 gap-y-0.5">
+            <span id="hw-ans-main" class="text-lg sm:text-2xl font-black text-ink">炒</span>
+            <span id="hw-ans-sub" class="text-xs sm:text-sm font-bold text-stone-700">（チャオ）・・・炒める</span>
+          </div>
+          <div id="hw-ans-note" class="hidden mt-1 text-[11px] sm:text-xs font-bold text-crimson leading-snug"></div>
+        </div>
+
+        <!-- ペンツールバー（コンパクト1行） -->
+        <div class="shrink-0 flex items-center justify-between gap-1.5 bg-white px-2.5 py-1.5 rounded-xl border border-stone-200">
+          <!-- 太さ -->
+          <div class="flex items-center gap-1">
+            <button type="button" onclick="setPenWidth(3)" id="pen-w-3" class="px-2 py-1 rounded-lg text-[11px] font-bold border transition">細</button>
+            <button type="button" onclick="setPenWidth(5.5)" id="pen-w-5.5" class="px-2 py-1 rounded-lg text-[11px] font-bold border transition">中</button>
+            <button type="button" onclick="setPenWidth(9)" id="pen-w-9" class="px-2 py-1 rounded-lg text-[11px] font-bold border transition">太</button>
+          </div>
+
+          <!-- ペン専用トグル -->
+          <button
+            type="button"
+            id="btn-pen-only-toggle"
+            onclick="togglePenOnly()"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition"
+          >
+            🖊 ペン専用: OFF
+          </button>
+
+          <!-- Undo / 全消し -->
+          <div class="flex items-center gap-1">
+            <button type="button" onclick="undoStroke()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-stone-100 hover:bg-stone-200 text-stone-700 active:scale-95 transition">
+              ↩ 戻す
+            </button>
+            <button type="button" onclick="clearCanvas()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-crimson-light hover:bg-red-100 text-crimson active:scale-95 transition">
+              🗑 消す
+            </button>
+          </div>
+        </div>
+
+        <!-- キャンバス本体（flex-1 min-h-0 で絶対に画面からはみ出さない） -->
+        <div id="canvas-container" class="canvas-container border-2 border-stone-300 shadow-inner">
+          <div class="canvas-guide">
+            <div class="cross-h"></div>
+            <div class="cross-v"></div>
+            <div class="diag-1"></div>
+            <div class="diag-2"></div>
+          </div>
+          <canvas id="handwriting-canvas"></canvas>
+          <div id="canvas-placeholder" class="absolute inset-0 flex items-center justify-center pointer-events-none text-stone-300 text-xs sm:text-sm font-bold select-none px-4 text-center">
+            ここにタッチペン・指で書いてください
+          </div>
+        </div>
+
+        <!-- ボトムアクションバー（常に画面内に収まる） -->
+        <div class="shrink-0">
+          <button
+            type="button"
+            id="hw-btn-check"
+            onclick="revealHandwritingAnswer()"
+            class="w-full py-3 rounded-xl bg-crimson hover:bg-crimson-dark text-white font-black text-sm sm:text-base shadow-sm transition active:scale-[0.99]"
+          >
+            答え合わせを見る
+          </button>
+
+          <div id="hw-judge-bar" class="hidden grid grid-cols-2 gap-2 fade-in">
+            <button
+              type="button"
+              onclick="judgeHandwriting(false)"
+              class="py-3 px-2 rounded-xl bg-crimson-light hover:bg-red-100 text-crimson border-2 border-crimson font-black text-sm sm:text-base transition active:scale-[0.98]"
+            >
+              ❌ 復習へ（不正解）
+            </button>
+            <button
+              type="button"
+              onclick="judgeHandwriting(true)"
+              class="py-3 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white border-2 border-emerald-600 font-black text-sm sm:text-base transition active:scale-[0.98]"
+            >
+              ⭕ 書けた（正解）
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 4択モードエリア（残り高さをすべて使う） ===== -->
+      <section id="area-choice" class="hidden flex-1 min-h-0 flex flex-col gap-2">
+        <!-- 4択グリッド（縦横に均等フィット） -->
+        <div id="choice-grid" class="flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <!-- JSで4ボタン生成 -->
+        </div>
+
+        <!-- 4択フィードバック＆次へバー -->
+        <div id="choice-feedback-bar" class="hidden shrink-0 flex flex-col gap-2 fade-in">
+          <div id="choice-fb-box" class="px-3 py-2 rounded-xl border-2 text-xs sm:text-sm">
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span id="choice-fb-badge" class="px-2 py-0.5 rounded-full text-[11px] font-black">正解！</span>
+              <span id="choice-fb-full" class="font-black text-ink"></span>
+            </div>
+            <div id="choice-fb-note" class="hidden mt-1 text-[11px] sm:text-xs font-bold text-crimson"></div>
+          </div>
+          <button
+            type="button"
+            id="choice-btn-next"
+            onclick="nextQuestion()"
+            class="w-full py-3 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-black text-sm sm:text-base shadow-sm transition active:scale-[0.99]"
+          >
+            次の問題 →
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- 復習対象0件の空状態（画面内に収まる） -->
+    <div id="quiz-empty-container" class="hidden flex-1 min-h-0 flex flex-col items-center justify-center p-6 text-center gap-4">
+      <div class="text-5xl">🎉</div>
+      <h2 class="text-xl font-black text-ink">間違えた問題はありません！</h2>
+      <p class="text-sm text-stone-500 max-w-sm">復習対象は0件です。全74問モードや要注意モードに挑戦してみましょう。</p>
+      <button type="button" onclick="applyScopeAndRestart('all')" class="px-6 py-3 rounded-xl bg-crimson text-white font-bold text-sm shadow-sm">
+        全74問に挑戦する
+      </button>
+    </div>
+
+    <!-- 結果画面（100dvh 内にすっきり収まる） -->
+    <div id="quiz-result-container" class="hidden flex-1 min-h-0 flex flex-col items-center justify-center p-4 max-w-xl mx-auto w-full gap-4 fade-in">
+      <div class="w-full bg-white rounded-3xl border border-stone-200 shadow-sm p-5 sm:p-6 space-y-5 text-center">
+        <div>
+          <span class="inline-block px-3 py-0.5 rounded-full bg-gold-light text-gold text-xs font-bold mb-1">お疲れさまでした！</span>
+          <h2 class="text-2xl font-black text-ink">クイズ結果</h2>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="bg-stone-50 rounded-2xl p-3 border border-stone-100">
+            <div class="text-[11px] font-bold text-stone-500">正解数</div>
+            <div id="res-score" class="text-xl sm:text-2xl font-black text-crimson mt-0.5">0 / 74</div>
+          </div>
+          <div class="bg-stone-50 rounded-2xl p-3 border border-stone-100">
+            <div class="text-[11px] font-bold text-stone-500">正答率</div>
+            <div id="res-rate" class="text-xl sm:text-2xl font-black text-gold mt-0.5">0%</div>
+          </div>
+          <div class="bg-stone-50 rounded-2xl p-3 border border-stone-100">
+            <div class="text-[11px] font-bold text-stone-500">間違い</div>
+            <div id="res-wrong" class="text-xl sm:text-2xl font-black text-stone-700 mt-0.5">0問</div>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <button type="button" id="res-btn-retry-wrong" onclick="applyScopeAndRestart('wrong')" class="w-full py-3 rounded-xl bg-crimson hover:bg-crimson-dark text-white font-black text-sm shadow-sm transition">
+            ❌ 間違えた問題だけ復習する
+          </button>
+          <button type="button" onclick="reshuffleNow()" class="w-full py-3 rounded-xl bg-gold hover:bg-amber-800 text-white font-black text-sm shadow-sm transition">
+            🔀 シャッフルしてもう一度
+          </button>
+          <button type="button" onclick="startQuizSession()" class="w-full py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-sm transition">
+            同じ設定でもう一度
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== スライドオーバー メニュードロワー（≡） ==================== -->
+  <div id="drawer-root" class="hidden fixed inset-0 z-40">
+    <!-- 背景オーバーレイ -->
+    <div id="drawer-backdrop" onclick="closeDrawer()" class="absolute inset-0 bg-black/40 opacity-0"></div>
+
+    <!-- ドロワー本体（内部のみスクロール可能） -->
+    <aside id="drawer-panel" class="absolute top-0 left-0 bottom-0 w-[85vw] max-w-xs bg-white shadow-2xl flex flex-col -translate-x-full">
+      <div class="h-12 px-4 border-b border-stone-200 flex items-center justify-between shrink-0">
+        <span class="font-black text-sm text-ink">⚙️ メニュー・設定</span>
+        <button type="button" onclick="closeDrawer()" class="w-8 h-8 rounded-lg flex items-center justify-center text-stone-500 hover:bg-stone-100 font-bold text-lg">
+          ✕
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 space-y-4 text-xs" style="touch-action: pan-y;">
+        <!-- 出題方向 -->
+        <div class="space-y-1.5">
+          <div class="font-bold text-stone-500">出題方向</div>
+          <div class="grid grid-cols-2 gap-1 bg-stone-100 p-1 rounded-xl">
+            <button type="button" onclick="setSetting('direction', 'kanjiToMeaning', true)" data-bind="direction:kanjiToMeaning" class="py-2 rounded-lg font-bold transition">漢字 → 意味</button>
+            <button type="button" onclick="setSetting('direction', 'meaningToKanji', true)" data-bind="direction:meaningToKanji" class="py-2 rounded-lg font-bold transition">意味 → 漢字</button>
+          </div>
+        </div>
+
+        <!-- 回答形式 -->
+        <div class="space-y-1.5">
+          <div class="font-bold text-stone-500">回答形式</div>
+          <div class="grid grid-cols-2 gap-1 bg-stone-100 p-1 rounded-xl">
+            <button type="button" onclick="setSetting('format', 'handwriting', true)" data-bind="format:handwriting" class="py-2 rounded-lg font-bold transition">✍️ 手書き</button>
+            <button type="button" onclick="setSetting('format', 'choice', true)" data-bind="format:choice" class="py-2 rounded-lg font-bold transition">4択形式</button>
+          </div>
+        </div>
+
+        <!-- 出題順 -->
+        <div class="space-y-1.5">
+          <div class="font-bold text-stone-500">出題順</div>
+          <div class="grid grid-cols-2 gap-1 bg-stone-100 p-1 rounded-xl">
+            <button type="button" onclick="setSetting('order', 'sequential', true)" data-bind="order:sequential" class="py-2 rounded-lg font-bold transition">プリント順</button>
+            <button type="button" onclick="setSetting('order', 'shuffle', true)" data-bind="order:shuffle" class="py-2 rounded-lg font-bold transition">🔀 ランダム</button>
+          </div>
+        </div>
+
+        <!-- 読み方表示 -->
+        <div class="space-y-1.5">
+          <div class="font-bold text-stone-500">読み方（カタカナ）表示</div>
+          <div class="grid grid-cols-2 gap-1 bg-stone-100 p-1 rounded-xl">
+            <button type="button" onclick="setSetting('showReading', true, true)" data-bind="showReading:true" class="py-2 rounded-lg font-bold transition">ON</button>
+            <button type="button" onclick="setSetting('showReading', false, true)" data-bind="showReading:false" class="py-2 rounded-lg font-bold transition">OFF</button>
+          </div>
+        </div>
+
+        <!-- タッチペン専用モード -->
+        <div class="space-y-1.5">
+          <div class="font-bold text-stone-500">タッチペン専用（パームリジェクション）</div>
+          <div class="grid grid-cols-2 gap-1 bg-stone-100 p-1 rounded-xl">
+            <button type="button" onclick="setSetting('penOnly', true, true)" data-bind="penOnly:true" class="py-2 rounded-lg font-bold transition">ON（ペンのみ）</button>
+            <button type="button" onclick="setSetting('penOnly', false, true)" data-bind="penOnly:false" class="py-2 rounded-lg font-bold transition">OFF（指も可）</button>
+          </div>
+        </div>
+
+        <!-- 出題範囲・フィルタ -->
+        <div class="space-y-2 pt-2 border-t border-stone-200">
+          <div class="font-bold text-stone-500">出題範囲・フィルタ</div>
+          <div class="flex flex-col gap-1.5">
+            <button type="button" onclick="applyScopeAndRestart('all', '', true)" data-scope="all" class="w-full text-left px-3 py-2 rounded-xl font-bold border transition">全74問</button>
+            <button type="button" onclick="applyScopeAndRestart('trap', '', true)" data-scope="trap" class="w-full text-left px-3 py-2 rounded-xl font-bold border transition">⚠️ 要注意・テスト頻出のみ (<span class="trap-count-text">0</span>)</button>
+            <button type="button" onclick="applyScopeAndRestart('wrong', '', true)" data-scope="wrong" class="w-full text-left px-3 py-2 rounded-xl font-bold border transition">❌ 間違えた問題のみ (<span class="wrong-count-text">0</span>)</button>
+          </div>
+          <select id="drawer-category-select" onchange="applyScopeAndRestart('category', this.value, true)" class="w-full px-3 py-2 rounded-xl font-bold border border-stone-300 bg-white text-stone-700">
+            <option value="">カテゴリ別で選ぶ...</option>
+          </select>
+        </div>
+
+        <!-- クイックアクション -->
+        <div class="space-y-2 pt-2 border-t border-stone-200">
+          <div class="font-bold text-stone-500">クイックアクション</div>
+          <button type="button" onclick="reshuffleNow(); closeDrawer();" class="w-full py-2.5 px-3 rounded-xl bg-stone-900 text-white font-bold text-left">
+            🔀 シャッフルし直す
+          </button>
+          <button type="button" onclick="closeDrawer(); openListModal();" class="w-full py-2.5 px-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-ink font-bold text-left">
+            📖 全問一覧表を開く
+          </button>
+          <div class="pt-1">
+            <button type="button" id="btn-reset-wrong" onclick="askResetWrong()" class="w-full py-2 px-3 rounded-xl border border-stone-200 text-stone-500 hover:text-crimson font-bold text-left">
+              🔄 復習リストをリセット
+            </button>
+            <div id="confirm-reset-box" class="hidden p-2.5 rounded-xl bg-crimson-light border border-crimson-border space-y-2">
+              <div class="font-bold text-crimson">復習リストをすべて消去しますか？</div>
+              <div class="flex gap-2">
+                <button type="button" onclick="confirmResetWrong()" class="flex-1 py-1.5 rounded-lg bg-crimson text-white font-bold">消去する</button>
+                <button type="button" onclick="cancelResetWrong()" class="flex-1 py-1.5 rounded-lg bg-white text-stone-600 border border-stone-300 font-bold">キャンセル</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ==================== 全74問一覧表モーダル（内部スクロール） ==================== -->
+  <div id="modal-list" class="hidden fixed inset-0 z-50 bg-paper flex flex-col h-[100dvh] w-screen">
+    <header class="shrink-0 h-12 px-3 sm:px-4 bg-white border-b border-stone-200 flex items-center justify-between gap-2">
+      <h2 class="font-black text-sm sm:text-base text-ink">📖 全74問一覧表</h2>
+      <button type="button" onclick="closeListModal()" class="px-3 py-1.5 rounded-xl bg-stone-900 text-white text-xs font-bold">
+        閉じる ✕
+      </button>
+    </header>
+
+    <div class="shrink-0 p-3 bg-white border-b border-stone-200 flex flex-col sm:flex-row gap-2 max-w-4xl w-full mx-auto">
+      <input
+        type="text"
+        id="list-search"
+        oninput="renderDictionary()"
+        placeholder="漢字・読み・意味・メモで検索..."
+        class="flex-1 px-3 py-2 rounded-xl border border-stone-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-crimson/40"
+      />
+      <select id="list-category-filter" onchange="renderDictionary()" class="px-3 py-2 rounded-xl border border-stone-300 text-xs sm:text-sm bg-white">
+        <option value="all">すべてのカテゴリ</option>
+      </select>
+    </div>
+
+    <div id="dictionary-container" class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 max-w-4xl w-full mx-auto" style="touch-action: pan-y;">
+      <!-- JSで描画 -->
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-stone-900 text-white text-xs font-bold px-4 py-2 rounded-full shadow-lg pointer-events-none">
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 全74項目データ（テスト要注意メモ付き）
+    // =========================================================================
+    const RAW_DATA = [
+      // Ⅰ、調理方法をあらわす文字 (7)
+      { id: 1, category: 'Ⅰ、調理方法をあらわす文字', kanji: '炒', reading: 'チャオ', meaning: '炒める', trap: false, note: '' },
+      { id: 2, category: 'Ⅰ、調理方法をあらわす文字', kanji: '炸', reading: 'チャー', meaning: '揚げる', trap: false, note: '' },
+      { id: 3, category: 'Ⅰ、調理方法をあらわす文字', kanji: '煮', reading: 'チュ', meaning: '煮る', trap: false, note: '' },
+      { id: 4, category: 'Ⅰ、調理方法をあらわす文字', kanji: '烤', reading: 'カオ', meaning: '直火焼き', trap: true, note: '焼（シャオ＝炒めて煮込む）と混同注意' },
+      { id: 5, category: 'Ⅰ、調理方法をあらわす文字', kanji: '焼', reading: 'シャオ', meaning: '炒めて煮込む', trap: true, note: '烤（カオ＝直火焼き）と混同注意' },
+      { id: 6, category: 'Ⅰ、調理方法をあらわす文字', kanji: '溜', reading: 'リュウ', meaning: 'あんかけ', trap: false, note: '' },
+      { id: 7, category: 'Ⅰ、調理方法をあらわす文字', kanji: '拌', reading: 'バン', meaning: '和える', trap: false, note: '' },
+
+      // Ⅱ、スープの種類をあらわす文字 (6)
+      { id: 8, category: 'Ⅱ、スープの種類をあらわす文字', kanji: '葷湯', reading: 'ホェンタン', meaning: '動物性食品からとったスープ', trap: false, note: '' },
+      { id: 9, category: 'Ⅱ、スープの種類をあらわす文字', kanji: '素湯', reading: 'スウタン', meaning: '野菜類、植物性乾物からとる精進スープ', trap: false, note: '' },
+      { id: 10, category: 'Ⅱ、スープの種類をあらわす文字', kanji: '清湯', reading: 'チンタン', meaning: '澄んだスープ', trap: false, note: '' },
+      { id: 11, category: 'Ⅱ、スープの種類をあらわす文字', kanji: '奶湯', reading: 'ナイタン', meaning: '白く濁ったスープ', trap: false, note: '' },
+      { id: 12, category: 'Ⅱ、スープの種類をあらわす文字', kanji: '上湯', reading: 'シャンタン', meaning: '一番だしスープ', trap: false, note: '' },
+      { id: 13, category: 'Ⅱ、スープの種類をあらわす文字', kanji: '下湯', reading: 'シャタン', meaning: '二番だしスープ', trap: false, note: '' },
+
+      // Ⅲ、特殊食材をあらわす文字 (10)
+      { id: 14, category: 'Ⅲ、特殊食材をあらわす文字', kanji: '魚翅', reading: 'ユイチー', meaning: 'ふかのひれ', trap: false, note: '' },
+      { id: 15, category: 'Ⅲ、特殊食材をあらわす文字', kanji: '燕窩', reading: 'エンウォ', meaning: '海ツバメの巣', trap: false, note: '' },
+      { id: 16, category: 'Ⅲ、特殊食材をあらわす文字', kanji: '海参', reading: 'ハイシェン', meaning: '干しなまこ', trap: true, note: '加工状態「干し」に注意' },
+      { id: 17, category: 'Ⅲ、特殊食材をあらわす文字', kanji: '鮑魚', reading: 'パオユイ', meaning: '干しあわび', trap: true, note: '加工状態「干し」に注意' },
+      { id: 18, category: 'Ⅲ、特殊食材をあらわす文字', kanji: '蝦米', reading: 'シャアミイ', meaning: '干しえび', trap: true, note: '加工状態「干し」に注意' },
+      { id: 19, category: 'Ⅲ、特殊食材をあらわす文字', kanji: '海蜇皮', reading: 'ハイチュウピ', meaning: 'くらげの塩づけ', trap: true, note: '加工状態「塩づけ」に注意' },
+      { id: 20, category: 'Ⅲ、特殊食材をあらわす文字', kanji: '木耳', reading: 'ムウアル', meaning: 'きくらげ', trap: false, note: '' },
+      { id: 21, category: 'Ⅲ、特殊食材をあらわす文字', kanji: '冬菇', reading: 'ドングゥ', meaning: 'しいたけ', trap: false, note: '' },
+      { id: 22, category: 'Ⅲ、特殊食材をあらわす文字', kanji: '乾貝', reading: 'カンベイ', meaning: '干し貝柱', trap: true, note: '加工状態「干し」に注意' },
+      { id: 23, category: 'Ⅲ、特殊食材をあらわす文字', kanji: '皮蛋', reading: 'ピイタン', meaning: 'あひる卵の石灰漬け', trap: true, note: '加工状態「石灰漬け」に注意' },
+
+      // Ⅳ、調味料をあらわす文字 (10)
+      { id: 24, category: 'Ⅳ、調味料をあらわす文字', kanji: '醤油', reading: 'チャンイウ', meaning: 'しょう油', trap: false, note: '' },
+      { id: 25, category: 'Ⅳ、調味料をあらわす文字', kanji: '糖', reading: 'タン', meaning: '砂糖', trap: false, note: '' },
+      { id: 26, category: 'Ⅳ、調味料をあらわす文字', kanji: '醋', reading: 'ツウ', meaning: '酢', trap: true, note: '酉＋昔の字形に注意' },
+      { id: 27, category: 'Ⅳ、調味料をあらわす文字', kanji: '塩', reading: 'イェヌ', meaning: '塩', trap: false, note: '' },
+      { id: 28, category: 'Ⅳ、調味料をあらわす文字', kanji: '黄醤', reading: 'ホワンチャン', meaning: 'みそ', trap: false, note: '' },
+      { id: 29, category: 'Ⅳ、調味料をあらわす文字', kanji: '豆瓣醤', reading: 'トウバンチャン', meaning: '唐辛子みそ', trap: false, note: '' },
+      { id: 30, category: 'Ⅳ、調味料をあらわす文字', kanji: '甜麺醤', reading: 'テンメンチャン', meaning: '甘みそ', trap: false, note: '' },
+      { id: 31, category: 'Ⅳ、調味料をあらわす文字', kanji: '芝麻醤', reading: 'チィマアチャン', meaning: '胡麻みそ', trap: false, note: '' },
+      { id: 32, category: 'Ⅳ、調味料をあらわす文字', kanji: '豆鼓', reading: 'ドウチ', meaning: '中国産浜名納豆', trap: false, note: '' },
+      { id: 33, category: 'Ⅳ、調味料をあらわす文字', kanji: '蠔油', reading: 'ハオイウ', meaning: '牡蠣油（オイスターソース）', trap: false, note: '' },
+
+      // Ⅴ、香辛料をあらわす文字 (6)
+      { id: 34, category: 'Ⅴ、香辛料をあらわす文字', kanji: '葱', reading: 'ツォン', meaning: 'ねぎ', trap: false, note: '' },
+      { id: 35, category: 'Ⅴ、香辛料をあらわす文字', kanji: '薑', reading: 'チャン', meaning: 'しょうが', trap: false, note: '' },
+      { id: 36, category: 'Ⅴ、香辛料をあらわす文字', kanji: '蒜', reading: 'ソワン', meaning: 'にんにく', trap: false, note: '' },
+      { id: 37, category: 'Ⅴ、香辛料をあらわす文字', kanji: '花椒', reading: 'ホアチャオ', meaning: 'さんしょうの実', trap: false, note: '' },
+      { id: 38, category: 'Ⅴ、香辛料をあらわす文字', kanji: '胡椒', reading: 'ホウチャオ', meaning: 'こしょう', trap: false, note: '' },
+      { id: 39, category: 'Ⅴ、香辛料をあらわす文字', kanji: '杏仁', reading: 'シンレン', meaning: 'あんずの核の仁', trap: false, note: '' },
+
+      // Ⅵ、各種獣鳥肉をあらわす文字 (7)
+      { id: 40, category: 'Ⅵ、各種獣鳥肉をあらわす文字', kanji: '肉', reading: 'ロウ', meaning: '豚', trap: true, note: '中華では「肉」＝豚' },
+      { id: 41, category: 'Ⅵ、各種獣鳥肉をあらわす文字', kanji: '鴨子', reading: 'ヤジ', meaning: 'あひる', trap: false, note: '' },
+      { id: 42, category: 'Ⅵ、各種獣鳥肉をあらわす文字', kanji: '排骨', reading: 'パイコウ', meaning: '骨付きばら肉', trap: false, note: '' },
+      { id: 43, category: 'Ⅵ、各種獣鳥肉をあらわす文字', kanji: '猪肉', reading: 'ヂウロウ', meaning: '豚肉', trap: true, note: 'イノシシではなく豚肉' },
+      { id: 44, category: 'Ⅵ、各種獣鳥肉をあらわす文字', kanji: '鶏', reading: 'ヂィ', meaning: 'にわとり', trap: false, note: '' },
+      { id: 45, category: 'Ⅵ、各種獣鳥肉をあらわす文字', kanji: '鶏柳肉', reading: 'ヂィリョウロウ', meaning: '鶏ささみ', trap: false, note: '' },
+      { id: 46, category: 'Ⅵ、各種獣鳥肉をあらわす文字', kanji: '牛肉', reading: 'ユウロウ', meaning: '牛肉', trap: false, note: '' },
+
+      // Ⅶ、各種魚介類をあらわす文字 (8)
+      { id: 47, category: 'Ⅶ、各種魚介類をあらわす文字', kanji: '竜蝦', reading: 'ロンシャ', meaning: '伊勢えび', trap: true, note: 'えび4種の区別（竜蝦＝伊勢えび）' },
+      { id: 48, category: 'Ⅶ、各種魚介類をあらわす文字', kanji: '対蝦', reading: 'ドゥイシャ', meaning: '大正えび', trap: true, note: 'えび4種の区別（対蝦＝大正えび）' },
+      { id: 49, category: 'Ⅶ、各種魚介類をあらわす文字', kanji: '明蝦', reading: 'ミンシャ', meaning: '車えび', trap: true, note: 'えび4種の区別（明蝦＝車えび）' },
+      { id: 50, category: 'Ⅶ、各種魚介類をあらわす文字', kanji: '蝦仁', reading: 'シャレイ', meaning: 'むきえび', trap: true, note: 'えび4種の区別（蝦仁＝むきえび）' },
+      { id: 51, category: 'Ⅶ、各種魚介類をあらわす文字', kanji: '魷魚', reading: 'イウユ', meaning: 'いか', trap: false, note: '' },
+      { id: 52, category: 'Ⅶ、各種魚介類をあらわす文字', kanji: '大頭魚', reading: 'ダァトゥユ', meaning: 'たい', trap: false, note: '' },
+      { id: 53, category: 'Ⅶ、各種魚介類をあらわす文字', kanji: '章魚', reading: 'チャンユ', meaning: 'たこ', trap: false, note: '' },
+      { id: 54, category: 'Ⅶ、各種魚介類をあらわす文字', kanji: '青魚', reading: 'チンユ', meaning: 'さば', trap: true, note: '青魚＝さば' },
+
+      // Ⅷ、野菜類 (8)
+      { id: 55, category: 'Ⅷ、野菜類', kanji: '生菜', reading: 'シォンツァイ', meaning: 'レタス', trap: false, note: '' },
+      { id: 56, category: 'Ⅷ、野菜類', kanji: '青椒', reading: 'チンチャオ', meaning: 'ピーマン', trap: false, note: '' },
+      { id: 57, category: 'Ⅷ、野菜類', kanji: '蒿菜', reading: 'ハオツァイ', meaning: 'しゅんぎく', trap: false, note: '' },
+      { id: 58, category: 'Ⅷ、野菜類', kanji: '韮菜', reading: 'ヂオウツァイ', meaning: 'にら', trap: false, note: '' },
+      { id: 59, category: 'Ⅷ、野菜類', kanji: '白菜', reading: 'バイツァイ', meaning: 'はくさい', trap: false, note: '' },
+      { id: 60, category: 'Ⅷ、野菜類', kanji: '巻菜', reading: 'ヂュアンツァイ', meaning: 'キャベツ', trap: false, note: '' },
+      { id: 61, category: 'Ⅷ、野菜類', kanji: '地蛋', reading: 'デイダン', meaning: 'じゃがいも', trap: true, note: '地蛋＝じゃがいも' },
+      { id: 62, category: 'Ⅷ、野菜類', kanji: '豆芽', reading: 'ドゥヤ', meaning: 'もやし', trap: false, note: '' },
+
+      // Ⅸ、その他 (3)
+      { id: 63, category: 'Ⅸ、その他', kanji: '糯米', reading: 'ミイフェン', meaning: 'ビーフン', trap: false, note: '' },
+      { id: 64, category: 'Ⅸ、その他', kanji: '粉絲', reading: 'フェンス', meaning: 'はるさめ', trap: false, note: '' },
+      { id: 65, category: 'Ⅸ、その他', kanji: '麵包', reading: 'ミェンバオ', meaning: 'パン', trap: false, note: '' },
+
+      // Ⅹ、切り方をあらわす文字 (4)
+      { id: 66, category: 'Ⅹ、切り方をあらわす文字', kanji: '糸', reading: 'ス', meaning: 'せん切り', trap: false, note: '' },
+      { id: 67, category: 'Ⅹ、切り方をあらわす文字', kanji: '小米', reading: 'シャオミィ', meaning: 'みじん切り', trap: false, note: '' },
+      { id: 68, category: 'Ⅹ、切り方をあらわす文字', kanji: '丁', reading: 'ディン', meaning: 'さいの目切り', trap: false, note: '' },
+      { id: 69, category: 'Ⅹ、切り方をあらわす文字', kanji: '片', reading: 'ピエン', meaning: '薄切り', trap: false, note: '' },
+
+      // 献立の基本 (5)
+      { id: 70, category: '献立の基本', kanji: '前菜', reading: 'チェンツァイ', meaning: '料理のはじめに出されるもの', trap: false, note: '' },
+      { id: 71, category: '献立の基本', kanji: '冷盆', reading: 'ロンポン', meaning: '冷たい前菜', trap: false, note: '' },
+      { id: 72, category: '献立の基本', kanji: '熱盆', reading: 'ロホン', meaning: '温かい前菜', trap: false, note: '' },
+      { id: 73, category: '献立の基本', kanji: '大菜', reading: 'ダイツァイ', meaning: '献立の中心となるもの（獣鳥肉や野菜類を主材料）', trap: false, note: '' },
+      { id: 74, category: '献立の基本', kanji: '点心', reading: 'テンシン', meaning: '献立の基本の1つ（軽食・菓子類）', trap: false, note: '' },
+    ];
+
+    const CATEGORIES = [...new Set(RAW_DATA.map(item => item.category))];
+    const STORAGE_KEY_WRONG = 'kateika_chinese_quiz_wrong_ids_v3';
+
+    // =========================================================================
+    // 2. 状態管理
+    // =========================================================================
+    const state = {
+      started: false,
+      direction: 'kanjiToMeaning', // 'kanjiToMeaning' | 'meaningToKanji'
+      format: 'handwriting',       // 'handwriting' | 'choice'
+      order: 'sequential',         // 'sequential' | 'shuffle'
+      showReading: false,
+      penOnly: false,              // タッチペン専用（パームリジェクション）
+      scope: 'all',                // 'all' | 'trap' | 'wrong' | 'category'
+      selectedCategory: '',
+
+      queue: [],
+      currentIndex: 0,
+      answered: false,
+      hwRevealed: false,
+      hintRevealed: false,
+      sessionCorrect: 0,
+      sessionAnswered: 0,
+      sessionWrongItems: [],
+      wrongIds: new Set(),
+    };
+
+    const hwState = {
+      canvas: null,
+      ctx: null,
+      isDrawing: false,
+      basePenWidth: 5.5,
+      strokes: [],
+      currentStroke: null,
+    };
+
+    let toastTimer = null;
+
+    // =========================================================================
+    // 3. ストレージ・バッジ・UI同期
+    // =========================================================================
+    function loadWrongIds() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY_WRONG);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) state.wrongIds = new Set(parsed);
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function saveWrongIds() {
+      try {
+        localStorage.setItem(STORAGE_KEY_WRONG, JSON.stringify([...state.wrongIds]));
+      } catch (e) {
+        console.error(e);
+      }
+      updateCounts();
+    }
+
+    function updateCounts() {
+      const trapCount = RAW_DATA.filter(d => d.trap).length;
+      document.querySelectorAll('.trap-count-text').forEach(el => el.textContent = trapCount);
+      document.querySelectorAll('.wrong-count-text').forEach(el => el.textContent = state.wrongIds.size);
+    }
+
+    function initCategorySelects() {
+      const selects = [
+        document.getElementById('start-category-select'),
+        document.getElementById('drawer-category-select'),
+        document.getElementById('list-category-filter'),
+      ];
+      CATEGORIES.forEach(cat => {
+        const count = RAW_DATA.filter(d => d.category === cat).length;
+        selects.forEach(sel => {
+          const opt = document.createElement('option');
+          opt.value = cat;
+          opt.textContent = `${cat}（${count}問）`;
+          sel.appendChild(opt);
+        });
+      });
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('hidden', 'toast-enter');
+      void toast.offsetWidth;
+      toast.classList.add('toast-enter');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), 1700);
+    }
+
+    function syncAllControls() {
+      // data-bind ボタンのアクティブ状態を一括同期
+      document.querySelectorAll('[data-bind]').forEach(btn => {
+        const [key, valStr] = btn.dataset.bind.split(':');
+        const currentVal = String(state[key]);
+        if (currentVal === valStr) {
+          btn.classList.add('bg-crimson', 'text-white', 'shadow-sm');
+          btn.classList.remove('text-stone-600', 'hover:text-ink');
+        } else {
+          btn.classList.remove('bg-crimson', 'text-white', 'shadow-sm');
+          btn.classList.add('text-stone-600', 'hover:text-ink');
+        }
+      });
+
+      // data-scope ボタンの同期
+      document.querySelectorAll('[data-scope]').forEach(btn => {
+        const s = btn.dataset.scope;
+        if (state.scope === s) {
+          btn.classList.add('bg-crimson-light', 'text-crimson', 'border-crimson');
+          btn.classList.remove('bg-white', 'text-stone-600', 'border-stone-300');
+        } else {
+          btn.classList.remove('bg-crimson-light', 'text-crimson', 'border-crimson');
+          btn.classList.add('bg-white', 'text-stone-600', 'border-stone-300');
+        }
+      });
+
+      // カテゴリセレクト同期
+      const startSel = document.getElementById('start-category-select');
+      const drawerSel = document.getElementById('drawer-category-select');
+      startSel.value = state.scope === 'category' ? state.selectedCategory : '';
+      drawerSel.value = state.scope === 'category' ? state.selectedCategory : '';
+
+      // ペン専用トグルボタン（クイズ画面内）
+      const penBtn = document.getElementById('btn-pen-only-toggle');
+      if (state.penOnly) {
+        penBtn.textContent = '🖊 ペン専用: ON';
+        penBtn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold border border-crimson bg-crimson text-white transition';
+      } else {
+        penBtn.textContent = '🖊 ペン専用: OFF';
+        penBtn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold border border-stone-300 bg-white text-stone-600 transition';
+      }
+
+      // ヘッダーのモードピル
+      const fmtLabel = state.format === 'handwriting' ? '手書き' : '4択';
+      const dirLabel = state.direction === 'kanjiToMeaning' ? '漢字→意味' : '意味→漢字';
+      document.getElementById('header-mode-pill').textContent = `${fmtLabel} / ${dirLabel}`;
+    }
+
+    function setSetting(key, value, fromDrawer = false) {
+      state[key] = value;
+      syncAllControls();
+
+      if (!state.started) return;
+
+      if (key === 'showReading') {
+        renderReadingDisplay();
+        return;
+      }
+      if (key === 'penOnly') {
+        showToast(value ? '🖊 タッチペン専用モード ON' : '👆 指・ペン両対応モード');
+        return;
+      }
+      if (key === 'format' || key === 'direction') {
+        if (state.queue.length > 0 && state.currentIndex < state.queue.length && !state.answered) {
+          renderQuestion();
+          return;
+        }
+      }
+      if (key === 'order') {
+        showToast(value === 'shuffle' ? '🔀 ランダム出題に切替' : '📋 プリント順に切替');
+        startQuizSession();
+      }
+    }
+
+    function togglePenOnly() {
+      setSetting('penOnly', !state.penOnly);
+    }
+
+    function setScope(scope, catVal = '') {
+      state.scope = scope;
+      if (scope === 'category') {
+        if (!catVal) {
+          state.scope = 'all';
+          state.selectedCategory = '';
+        } else {
+          state.selectedCategory = catVal;
+        }
+      } else {
+        state.selectedCategory = '';
+      }
+      syncAllControls();
+    }
+
+    function applyScopeAndRestart(scope, catVal = '', shouldCloseDrawer = false) {
+      setScope(scope, catVal);
+      if (shouldCloseDrawer) closeDrawer();
+      startQuizSession();
+    }
+
+    // =========================================================================
+    // 4. 画面遷移・ドロワー・モーダル制御
+    // =========================================================================
+    function launchQuiz() {
+      state.started = true;
+      document.getElementById('screen-start').classList.add('hidden');
+      document.getElementById('screen-quiz').classList.remove('hidden');
+
+      // 完全スクロールロックを有効化
+      document.body.classList.remove('start-scrollable');
+      document.body.classList.add('quiz-locked');
+
+      syncAllControls();
+      startQuizSession();
+    }
+
+    function openDrawer() {
+      const root = document.getElementById('drawer-root');
+      const backdrop = document.getElementById('drawer-backdrop');
+      const panel = document.getElementById('drawer-panel');
+      root.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        backdrop.classList.remove('opacity-0');
+        panel.classList.remove('-translate-x-full');
+      });
+    }
+
+    function closeDrawer() {
+      const root = document.getElementById('drawer-root');
+      const backdrop = document.getElementById('drawer-backdrop');
+      const panel = document.getElementById('drawer-panel');
+      backdrop.classList.add('opacity-0');
+      panel.classList.add('-translate-x-full');
+      setTimeout(() => {
+        root.classList.add('hidden');
+      }, 240);
+    }
+
+    function openListModal() {
+      document.getElementById('modal-list').classList.remove('hidden');
+      renderDictionary();
+    }
+
+    function closeListModal() {
+      document.getElementById('modal-list').classList.add('hidden');
+    }
+
+    function askResetWrong() {
+      document.getElementById('btn-reset-wrong').classList.add('hidden');
+      document.getElementById('confirm-reset-box').classList.remove('hidden');
+    }
+    function cancelResetWrong() {
+      document.getElementById('confirm-reset-box').classList.add('hidden');
+      document.getElementById('btn-reset-wrong').classList.remove('hidden');
+    }
+    function confirmResetWrong() {
+      state.wrongIds.clear();
+      saveWrongIds();
+      cancelResetWrong();
+      showToast('復習リストをリセットしました');
+      if (state.started && state.scope === 'wrong') {
+        startQuizSession();
+      }
+    }
+
+    // =========================================================================
+    // 5. クイズロジック
+    // =========================================================================
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function reshuffleNow() {
+      state.order = 'shuffle';
+      syncAllControls();
+      startQuizSession();
+      showToast('🔀 シャッフルしました！');
+    }
+
+    function startQuizSession() {
+      let list = [];
+      if (state.scope === 'all') {
+        list = [...RAW_DATA];
+      } else if (state.scope === 'trap') {
+        list = RAW_DATA.filter(d => d.trap);
+      } else if (state.scope === 'wrong') {
+        list = RAW_DATA.filter(d => state.wrongIds.has(d.id));
+      } else if (state.scope === 'category') {
+        list = RAW_DATA.filter(d => d.category === state.selectedCategory);
+      }
+
+      if (state.order === 'shuffle') {
+        list = shuffleArray(list);
+      }
+
+      state.queue = list;
+      state.currentIndex = 0;
+      state.sessionCorrect = 0;
+      state.sessionAnswered = 0;
+      state.sessionWrongItems = [];
+      state.answered = false;
+      state.hwRevealed = false;
+      state.hintRevealed = false;
+
+      document.getElementById('quiz-result-container').classList.add('hidden');
+
+      if (state.queue.length === 0) {
+        document.getElementById('quiz-active-container').classList.add('hidden');
+        document.getElementById('quiz-empty-container').classList.remove('hidden');
+        document.getElementById('header-progress-text').textContent = '0 / 0';
+        document.getElementById('header-progress-bar').style.width = '0%';
+        return;
+      }
+
+      document.getElementById('quiz-empty-container').classList.add('hidden');
+      document.getElementById('quiz-active-container').classList.remove('hidden');
+
+      updateProgressUI();
+      renderQuestion();
+    }
+
+    function updateProgressUI() {
+      const total = state.queue.length;
+      const current = Math.min(state.currentIndex + 1, total);
+      document.getElementById('header-progress-text').textContent = `${current} / ${total}`;
+      const pct = total > 0 ? Math.round((state.sessionAnswered / total) * 100) : 0;
+      document.getElementById('header-progress-bar').style.width = `${pct}%`;
+    }
+
+    function renderReadingDisplay() {
+      const item = state.queue[state.currentIndex];
+      if (!item) return;
+      const readingEl = document.getElementById('q-reading-text');
+      const hintBtn = document.getElementById('btn-hint');
+
+      if (state.showReading || state.hintRevealed || state.answered || state.hwRevealed) {
+        readingEl.textContent = `（${item.reading}）`;
+        hintBtn.classList.add('opacity-40', 'pointer-events-none');
+      } else {
+        readingEl.textContent = '';
+        hintBtn.classList.remove('opacity-40', 'pointer-events-none');
+      }
+    }
+
+    function revealHint() {
+      state.hintRevealed = true;
+      renderReadingDisplay();
+    }
+
+    function renderQuestion() {
+      const item = state.queue[state.currentIndex];
+      if (!item) return;
+
+      state.answered = false;
+      state.hwRevealed = false;
+      state.hintRevealed = false;
+
+      document.getElementById('q-category').textContent = item.category;
+      const trapBadge = document.getElementById('q-trap-badge');
+      trapBadge.classList.toggle('hidden', !item.trap);
+
+      const mainText = document.getElementById('q-main-text');
+      if (state.direction === 'kanjiToMeaning') {
+        mainText.textContent = item.kanji;
+        mainText.className = 'text-3xl sm:text-4xl font-black text-ink tracking-wider leading-tight break-words';
+      } else {
+        mainText.textContent = item.meaning;
+        mainText.className = 'text-lg sm:text-2xl font-black text-ink tracking-wide leading-snug break-words';
+      }
+
+      renderReadingDisplay();
+
+      const areaHw = document.getElementById('area-handwriting');
+      const areaChoice = document.getElementById('area-choice');
+
+      if (state.format === 'handwriting') {
+        areaHw.classList.remove('hidden');
+        areaChoice.classList.add('hidden');
+        document.getElementById('hw-answer-banner').classList.add('hidden');
+        document.getElementById('hw-btn-check').classList.remove('hidden');
+        document.getElementById('hw-judge-bar').classList.add('hidden');
+        clearCanvas();
+        requestAnimationFrame(() => resizeCanvas());
+      } else {
+        areaHw.classList.add('hidden');
+        areaChoice.classList.remove('hidden');
+        document.getElementById('choice-feedback-bar').classList.add('hidden');
+        renderChoices(item);
+      }
+    }
+
+    // =========================================================================
+    // 6. 4択モード
+    // =========================================================================
+    function generateChoices(correctItem) {
+      const sameCat = shuffleArray(RAW_DATA.filter(d => d.category === correctItem.category && d.id !== correctItem.id));
+      const otherCat = shuffleArray(RAW_DATA.filter(d => d.category !== correctItem.category));
+      const distractors = [];
+      const key = state.direction === 'kanjiToMeaning' ? 'meaning' : 'kanji';
+
+      for (const cand of [...sameCat, ...otherCat]) {
+        if (distractors.length >= 3) break;
+        if (cand[key] !== correctItem[key] && !distractors.some(x => x[key] === cand[key])) {
+          distractors.push(cand);
+        }
+      }
+      return shuffleArray([correctItem, ...distractors]);
+    }
+
+    function renderChoices(correctItem) {
+      const grid = document.getElementById('choice-grid');
+      grid.innerHTML = '';
+      const choices = generateChoices(correctItem);
+      const labels = ['A', 'B', 'C', 'D'];
+
+      choices.forEach((choiceItem, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.id = choiceItem.id;
+        btn.className = 'choice-btn w-full h-full min-h-0 px-3 py-2 rounded-2xl border-2 border-stone-200 bg-white hover:border-crimson active:scale-[0.99] transition flex items-center gap-2.5 text-left';
+        const text = state.direction === 'kanjiToMeaning' ? choiceItem.meaning : choiceItem.kanji;
+
+        btn.innerHTML = `
+          <span class="w-7 h-7 rounded-lg bg-stone-100 text-stone-600 font-bold text-xs flex items-center justify-center shrink-0">${labels[idx]}</span>
+          <span class="font-bold text-ink text-sm sm:text-base leading-snug break-words">${text}</span>
+        `;
+        btn.onclick = () => handleChoiceClick(choiceItem, btn);
+        grid.appendChild(btn);
+      });
+    }
+
+    function handleChoiceClick(selectedItem, clickedBtn) {
+      if (state.answered) return;
+      state.answered = true;
+      state.sessionAnswered++;
+
+      const correctItem = state.queue[state.currentIndex];
+      const isCorrect = selectedItem.id === correctItem.id;
+
+      document.querySelectorAll('.choice-btn').forEach(btn => {
+        btn.disabled = true;
+        const id = Number(btn.dataset.id);
+        if (id === correctItem.id) {
+          btn.classList.remove('border-stone-200', 'bg-white');
+          btn.classList.add('border-emerald-500', 'bg-emerald-50');
+        } else if (btn === clickedBtn && !isCorrect) {
+          btn.classList.remove('border-stone-200', 'bg-white');
+          btn.classList.add('border-crimson', 'bg-crimson-light');
+        } else {
+          btn.classList.add('opacity-45');
+        }
+      });
+
+      if (isCorrect) {
+        state.sessionCorrect++;
+        if (state.wrongIds.has(correctItem.id)) {
+          state.wrongIds.delete(correctItem.id);
+          saveWrongIds();
+        }
+      } else {
+        state.sessionWrongItems.push(correctItem);
+        state.wrongIds.add(correctItem.id);
+        saveWrongIds();
+      }
+
+      renderReadingDisplay();
+      updateProgressUI();
+
+      const fbBar = document.getElementById('choice-feedback-bar');
+      const fbBox = document.getElementById('choice-fb-box');
+      const fbBadge = document.getElementById('choice-fb-badge');
+      const fbFull = document.getElementById('choice-fb-full');
+      const fbNote = document.getElementById('choice-fb-note');
+      const nextBtn = document.getElementById('choice-btn-next');
+
+      fbBar.classList.remove('hidden');
+      fbBox.className = isCorrect
+        ? 'px-3 py-2 rounded-xl border-2 text-xs sm:text-sm bg-emerald-50 border-emerald-400'
+        : 'px-3 py-2 rounded-xl border-2 text-xs sm:text-sm bg-crimson-light border-crimson';
+      fbBadge.className = isCorrect
+        ? 'px-2 py-0.5 rounded-full text-[11px] font-black bg-emerald-600 text-white'
+        : 'px-2 py-0.5 rounded-full text-[11px] font-black bg-crimson text-white';
+      fbBadge.textContent = isCorrect ? '正解！' : '不正解';
+      fbFull.textContent = `${correctItem.kanji}（${correctItem.reading}）・・・${correctItem.meaning}`;
+
+      if (correctItem.note) {
+        fbNote.textContent = `⚠️ ${correctItem.note}`;
+        fbNote.classList.remove('hidden');
+      } else {
+        fbNote.classList.add('hidden');
+      }
+
+      nextBtn.textContent = state.currentIndex + 1 >= state.queue.length ? '結果を見る →' : '次の問題 →';
+    }
+
+    // =========================================================================
+    // 7. タッチペン最適化 手書きキャンバス（ResizeObserver + 筆圧 + 2次ベジェ）
+    // =========================================================================
+    function initHandwritingCanvas() {
+      const canvas = document.getElementById('handwriting-canvas');
+      const container = document.getElementById('canvas-container');
+      if (!canvas || !container) return;
+
+      hwState.canvas = canvas;
+      hwState.ctx = canvas.getContext('2d');
+
+      const getPoint = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        let pressure = typeof e.pressure === 'number' && e.pressure > 0 ? e.pressure : 0.5;
+        if (e.pointerType === 'mouse' && e.buttons > 0 && (!e.pressure || e.pressure === 0)) {
+          pressure = 0.55;
+        }
+        return {
+          x: (e.clientX - rect.left) / rect.width,
+          y: (e.clientY - rect.top) / rect.height,
+          pressure: Math.min(1, Math.max(0.15, pressure)),
+        };
+      };
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        // タッチペン専用モードON時は指（touch）を無視して誤タッチ防止
+        if (state.penOnly && e.pointerType === 'touch') return;
+
+        e.preventDefault();
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+
+        hwState.isDrawing = true;
+        hwState.currentStroke = {
+          baseWidth: hwState.basePenWidth,
+          points: [getPoint(e)],
+        };
+        hwState.strokes.push(hwState.currentStroke);
+        updateCanvasPlaceholder();
+        redrawCanvas();
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!hwState.isDrawing || !hwState.currentStroke) return;
+        if (state.penOnly && e.pointerType === 'touch') return;
+
+        e.preventDefault();
+        const events = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [e];
+        for (const ev of events) {
+          hwState.currentStroke.points.push(getPoint(ev));
+        }
+        redrawCanvas();
+      });
+
+      const endDraw = (e) => {
+        if (!hwState.isDrawing) return;
+        hwState.isDrawing = false;
+        hwState.currentStroke = null;
+        if (e && e.pointerId !== undefined) {
+          try {
+            if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+          } catch (_) {}
+        }
+      };
+
+      canvas.addEventListener('pointerup', endDraw);
+      canvas.addEventListener('pointercancel', endDraw);
+
+      // ResizeObserverで常にコンテナサイズに追従（答え合わせバナー出現時も自動で綺麗にリサイズ）
+      if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => {
+          if (state.started && state.format === 'handwriting') {
+            resizeCanvas();
+          }
+        });
+        ro.observe(container);
+      } else {
+        window.addEventListener('resize', resizeCanvas);
+      }
+
+      setPenWidth(5.5);
+    }
+
+    function resizeCanvas() {
+      const canvas = hwState.canvas;
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      hwState.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      redrawCanvas();
+    }
+
+    function redrawCanvas() {
+      const canvas = hwState.canvas;
+      const ctx = hwState.ctx;
+      if (!canvas || !ctx) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const W = rect.width;
+      const H = rect.height;
+      ctx.clearRect(0, 0, W, H);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#1F2937';
+      ctx.fillStyle = '#1F2937';
+
+      for (const stroke of hwState.strokes) {
+        const pts = stroke.points;
+        if (!pts || pts.length === 0) continue;
+
+        if (pts.length === 1) {
+          const w = stroke.baseWidth * (0.65 + pts[0].pressure * 0.75);
+          ctx.beginPath();
+          ctx.arc(pts[0].x * W, pts[0].y * H, w / 2, 0, Math.PI * 2);
+          ctx.fill();
+          continue;
+        }
+
+        // 2次ベジェ曲線で滑らかに描画＋筆圧反映
+        for (let i = 1; i < pts.length; i++) {
+          const p0 = pts[i - 1];
+          const p1 = pts[i];
+          const avgP = (p0.pressure + p1.pressure) / 2;
+          ctx.lineWidth = stroke.baseWidth * (0.6 + avgP * 0.8);
+
+          ctx.beginPath();
+          if (i === 1) {
+            ctx.moveTo(p0.x * W, p0.y * H);
+            ctx.lineTo(((p0.x + p1.x) / 2) * W, ((p0.y + p1.y) / 2) * H);
+          } else {
+            const prev = pts[i - 2];
+            const mid1x = ((prev.x + p0.x) / 2) * W;
+            const mid1y = ((prev.y + p0.y) / 2) * H;
+            const mid2x = ((p0.x + p1.x) / 2) * W;
+            const mid2y = ((p0.y + p1.y) / 2) * H;
+            ctx.moveTo(mid1x, mid1y);
+            ctx.quadraticCurveTo(p0.x * W, p0.y * H, mid2x, mid2y);
+          }
+          ctx.stroke();
+        }
+      }
+    }
+
+    function updateCanvasPlaceholder() {
+      const ph = document.getElementById('canvas-placeholder');
+      if (ph) ph.classList.toggle('hidden', hwState.strokes.length > 0);
+    }
+
+    function setPenWidth(w) {
+      hwState.basePenWidth = w;
+      [3, 5.5, 9].forEach(val => {
+        const btn = document.getElementById(`pen-w-${val}`);
+        if (!btn) return;
+        btn.className = val === w
+          ? 'px-2 py-1 rounded-lg text-[11px] font-bold border border-crimson bg-crimson text-white transition'
+          : 'px-2 py-1 rounded-lg text-[11px] font-bold border border-stone-300 bg-white text-stone-600 transition';
+      });
+    }
+
+    function undoStroke() {
+      if (hwState.strokes.length === 0) return;
+      hwState.strokes.pop();
+      updateCanvasPlaceholder();
+      redrawCanvas();
+    }
+
+    function clearCanvas() {
+      hwState.strokes = [];
+      hwState.currentStroke = null;
+      updateCanvasPlaceholder();
+      redrawCanvas();
+    }
+
+    function revealHandwritingAnswer() {
+      const item = state.queue[state.currentIndex];
+      if (!item) return;
+
+      state.hwRevealed = true;
+      renderReadingDisplay();
+
+      const mainEl = document.getElementById('hw-ans-main');
+      const subEl = document.getElementById('hw-ans-sub');
+      const noteEl = document.getElementById('hw-ans-note');
+
+      if (state.direction === 'meaningToKanji') {
+        mainEl.textContent = item.kanji;
+        subEl.textContent = `（${item.reading}）`;
+      } else {
+        mainEl.textContent = item.meaning;
+        subEl.textContent = `${item.kanji}（${item.reading}）`;
+      }
+
+      if (item.note) {
+        noteEl.textContent = `⚠️ ${item.note}`;
+        noteEl.classList.remove('hidden');
+      } else {
+        noteEl.classList.add('hidden');
+      }
+
+      document.getElementById('hw-answer-banner').classList.remove('hidden');
+      document.getElementById('hw-btn-check').classList.add('hidden');
+      document.getElementById('hw-judge-bar').classList.remove('hidden');
+    }
+
+    function judgeHandwriting(isCorrect) {
+      if (state.answered) return;
+      state.answered = true;
+      state.sessionAnswered++;
+
+      const item = state.queue[state.currentIndex];
+      if (isCorrect) {
+        state.sessionCorrect++;
+        if (state.wrongIds.has(item.id)) {
+          state.wrongIds.delete(item.id);
+          saveWrongIds();
+        }
+      } else {
+        state.sessionWrongItems.push(item);
+        state.wrongIds.add(item.id);
+        saveWrongIds();
+      }
+
+      updateProgressUI();
+      nextQuestion();
+    }
+
+    function nextQuestion() {
+      if (!state.answered) return;
+      state.currentIndex++;
+      if (state.currentIndex >= state.queue.length) {
+        showResultScreen();
+      } else {
+        updateProgressUI();
+        renderQuestion();
+      }
+    }
+
+    function showResultScreen() {
+      document.getElementById('quiz-active-container').classList.add('hidden');
+      document.getElementById('quiz-result-container').classList.remove('hidden');
+
+      const total = state.queue.length;
+      const rate = total > 0 ? Math.round((state.sessionCorrect / total) * 100) : 0;
+
+      document.getElementById('res-score').textContent = `${state.sessionCorrect} / ${total}`;
+      document.getElementById('res-rate').textContent = `${rate}%`;
+      document.getElementById('res-wrong').textContent = `${state.sessionWrongItems.length}問`;
+      document.getElementById('res-btn-retry-wrong').classList.toggle('hidden', state.sessionWrongItems.length === 0);
+    }
+
+    // =========================================================================
+    // 8. 全74問一覧表モーダル
+    // =========================================================================
+    function renderDictionary() {
+      const container = document.getElementById('dictionary-container');
+      const query = document.getElementById('list-search').value.trim().toLowerCase();
+      const catFilter = document.getElementById('list-category-filter').value;
+      container.innerHTML = '';
+
+      const filtered = RAW_DATA.filter(item => {
+        if (catFilter !== 'all' && item.category !== catFilter) return false;
+        if (query) {
+          const hay = `${item.kanji}${item.reading}${item.meaning}${item.note}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="bg-white rounded-2xl border border-stone-200 p-8 text-center text-sm text-stone-500">一致する項目がありません。</div>`;
+        return;
+      }
+
+      const grouped = {};
+      filtered.forEach(item => {
+        if (!grouped[item.category]) grouped[item.category] = [];
+        grouped[item.category].push(item);
+      });
+
+      Object.keys(grouped).forEach(cat => {
+        const sec = document.createElement('section');
+        sec.className = 'bg-white rounded-2xl border border-stone-200 overflow-hidden shadow-sm';
+        const rows = grouped[cat].map(item => {
+          const isWrong = state.wrongIds.has(item.id);
+          return `
+            <tr class="hover:bg-stone-50">
+              <td class="py-2 px-3 font-black text-sm sm:text-base text-ink whitespace-nowrap align-top">
+                ${item.kanji}
+                ${item.trap ? '<span class="ml-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-gold-light text-gold">要注意</span>' : ''}
+                ${isWrong ? '<span class="ml-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-crimson-light text-crimson">復習</span>' : ''}
+              </td>
+              <td class="py-2 px-3 text-xs font-bold text-gold whitespace-nowrap align-top">${item.reading}</td>
+              <td class="py-2 px-3 text-xs sm:text-sm text-stone-800 align-top">
+                <div>${item.meaning}</div>
+                ${item.note ? `<div class="text-[11px] font-bold text-crimson mt-0.5">⚠️ ${item.note}</div>` : ''}
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        sec.innerHTML = `
+          <div class="bg-stone-50 px-3 py-2 border-b border-stone-200 flex items-center justify-between">
+            <h3 class="text-xs sm:text-sm font-bold text-crimson">${cat}</h3>
+            <span class="text-[11px] font-bold text-stone-400">${grouped[cat].length}問</span>
+          </div>
+          <table class="w-full text-left">
+            <tbody class="divide-y divide-stone-100">${rows}</tbody>
+          </table>
+        `;
+        container.appendChild(sec);
+      });
+    }
+
+    // =========================================================================
+    // 9. 起動処理
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadWrongIds();
+      initCategorySelects();
+      initHandwritingCanvas();
+      updateCounts();
+      syncAllControls();
+    });
+  </script>
+</body>
+</html>
